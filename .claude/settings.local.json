@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-Content *)",
+      "PowerShell(Get-Command *)",
+      "PowerShell(graphify . *)",
+      "PowerShell(graphify cluster-only *)"
+    ]
+  }
+}

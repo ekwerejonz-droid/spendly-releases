@@ -1,0 +1,150 @@
+rules_version = '2';
+
+// Spendly — Firestore security rules.
+//
+// Model: every document lives under users/{uid}/... and is private to that uid.
+// There is no sharing and no admin surface, so the rule is uniform: a signed-in
+// user may touch only their own subtree. Client-side filtering in the
+// repositories is a convenience, NOT a control — this file is the control.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The stored userId must match the path owner, so a document can never be
+    // written into your own subtree while claiming to belong to someone else.
+    function ownsPayload(uid) {
+      return request.resource.data.userId == uid;
+    }
+
+    function isPositiveAmount() {
+      return request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.amount < 1000000000;
+    }
+
+    match /users/{uid} {
+      allow get, list: if isOwner(uid);
+      // uid in the payload must match the document id.
+      allow create: if isOwner(uid) && request.resource.data.uid == uid;
+      allow update: if isOwner(uid) && request.resource.data.uid == uid;
+      // The owner may delete their own user document as part of client-side
+      // account deletion. Subcollections are removed first; see deleteUserData().
+      allow delete: if isOwner(uid);
+
+      match /expenses/{expenseId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && ownsPayload(uid)
+                              && isPositiveAmount()
+                              && request.resource.data.description is string
+                              && request.resource.data.description.size() <= 500
+                              && request.resource.data.currencyCode is string
+                              && request.resource.data.currencyCode.size() == 3;
+        allow delete: if isOwner(uid);
+      }
+
+      match /budgets/{categoryId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && ownsPayload(uid)
+                              && request.resource.data.monthlyAmount is number
+                              && request.resource.data.monthlyAmount >= 0;
+        allow delete: if isOwner(uid);
+      }
+
+      match /monthly_budgets/{budgetId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && ownsPayload(uid)
+                              && request.resource.data.monthlyLimit is number
+                              && request.resource.data.monthlyLimit >= 0
+                              && request.resource.data.month is number
+                              && request.resource.data.month >= 1
+                              && request.resource.data.month <= 12
+                              && request.resource.data.year is number
+                              && request.resource.data.year >= 2000
+                              && request.resource.data.year <= 2100;
+        allow delete: if isOwner(uid);
+      }
+
+      match /recurring_expenses/{recurringId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && ownsPayload(uid)
+                              && isPositiveAmount();
+        allow delete: if isOwner(uid);
+      }
+
+      match /income_entries/{incomeId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && ownsPayload(uid)
+                              && isPositiveAmount();
+        allow delete: if isOwner(uid);
+      }
+
+      // Note: read-announcement tracking lives under
+      // users/{uid}/read_announcements (matched separately below); the app
+      // never writes a "readNotifications" subcollection.
+    }
+
+    // Site‑wide announcements, readable by any authenticated user.
+    // Production announcements are authored in the Firebase console.
+    match /announcements/{announcementId} {
+      allow read: if request.auth != null;
+      // Creation is open to signed-in clients so the app can seed the
+      // announcements it ships with (see seedAnnouncements()) — the seed only
+      // writes documents whose IDs are missing.
+      //
+      // NOTE: this does let any signed-in user create an announcement document
+      // that every other user will see. Update and delete stay closed, so
+      // existing announcements cannot be altered or removed by a client. Move
+      // seeding to an admin SDK / Cloud Function and set create back to `false`
+      // if that broadcast surface becomes a concern.
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+
+    // User's read announcements tracking
+    match /users/{userId}/read_announcements/{announcementId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    // Feedback collection - users can create, view their own
+    match /feedback/{docId} {
+      // Attribution can't be spoofed, and the message is length-capped so the
+      // collection can't be used for storage abuse.
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 5000;
+      allow read: if request.auth != null
+        && request.auth.uid == resource.data.userId;
+      allow update, delete: if false;
+    }
+
+    // Anything not matched above is denied. Keep this last.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reminder notifications — user-specific, read by both the bell panel
+    // and the reminder view model so it can clear stale notifications.
+    match /users/{userId}/reminder_notifications/{notifId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    // Subscription/bill reminders — private to the owner. Without this rule the
+    // catch-all above denies every read and write, so saved reminders never
+    // appear on the Reminders screen.
+    match /users/{userId}/reminders/{reminderId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == userId;
+    }
+  }
+}

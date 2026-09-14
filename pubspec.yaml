@@ -1,0 +1,65 @@
+name: expense_tracker
+description: "Spendly - A production-quality smart expense tracker mobile app."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.13.2 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # State Management
+  provider: ^6.1.2
+
+  # Firebase (for production cloud auth & sync)
+  firebase_core: ^3.1.0
+  firebase_auth: ^5.1.0
+  cloud_firestore: ^5.0.1
+  firebase_storage: ^12.0.1
+
+  # Google Sign-In (federated auth alongside email/password)
+  google_sign_in: ^6.2.1
+
+  # Visualization & UI
+  fl_chart: ^0.68.0
+  intl: ^0.19.0
+  google_fonts: ^6.2.1
+
+  # Data & Local Storage (Offline support)
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  shared_preferences: ^2.2.3
+  uuid: ^4.4.0
+  connectivity_plus: ^6.0.3
+
+  # Network & Hardware
+  http: ^1.2.1
+  image_picker: ^1.1.1
+  url_launcher: ^6.3.0
+
+  # Secure local key storage (for Hive encryption key)
+  flutter_secure_storage: ^9.2.4
+
+  # Data export (CSV / PDF report generation + sharing)
+  pdf: ^3.10.8
+  csv: ^6.0.0
+  path_provider: ^2.1.2
+  share_plus: ^10.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true
+
+  # assets:
+  #   - assets/

@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// Spendly — Cloud Storage security rules.
+//
+// Receipt photos only. Each user may read and write exclusively under
+// receipts/{their-uid}/, capped at 8 MB and restricted to image MIME types so
+// the bucket cannot be used to host arbitrary payloads.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /receipts/{uid}/{fileName} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid)
+                   && request.resource.size < 8 * 1024 * 1024
+                   && request.resource.contentType.matches('image/(jpeg|png|heic|webp)');
+      allow delete: if isOwner(uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
