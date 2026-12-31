@@ -95,17 +95,13 @@ service cloud.firestore {
     // Production announcements are authored in the Firebase console.
     match /announcements/{announcementId} {
       allow read: if request.auth != null;
-      // Creation is open to signed-in clients so the app can seed the
-      // announcements it ships with (see seedAnnouncements()) — the seed only
-      // writes documents whose IDs are missing.
-      //
-      // NOTE: this does let any signed-in user create an announcement document
-      // that every other user will see. Update and delete stay closed, so
-      // existing announcements cannot be altered or removed by a client. Move
-      // seeding to an admin SDK / Cloud Function and set create back to `false`
-      // if that broadcast surface becomes a concern.
-      allow create: if request.auth != null;
-      allow update, delete: if false;
+      // Clients are read-only. Announcements reach every user, so only the
+      // Firebase console (or an admin SDK / Cloud Function) may write them.
+      // The app's seedAnnouncements() treats permission-denied as "console
+      // managed" and stops quietly, so this does not break the app. New
+      // announcements added to the app's seed list must also be created in
+      // the console, using the same document ID.
+      allow create, update, delete: if false;
     }
 
     // User's read announcements tracking
